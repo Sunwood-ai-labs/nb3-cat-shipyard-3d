@@ -1,0 +1,32 @@
+{
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "vertices": 516698,
+  "triangles": 997232,
+  "canvas": [
+    1920,
+    1080
+  ],
+  "frames": 720,
+  "elapsed_ms": 12009.5,
+  "fps": 59.95253757442025,
+  "orbit_degrees": 360,
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "drag_before": {
+    "yaw": 0,
+    "pitch": 0,
+    "position": [
+      0,
+      0,
+      0
+    ]
+  },
+  "drag_after": {
+    "yaw": -0.3,
+    "pitch": 0,
+    "position": [
+      -0.5004088601986028,
+      0,
+      -0.07562940220441883
+    ]
+  }
+}
