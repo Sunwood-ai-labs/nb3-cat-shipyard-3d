@@ -29,7 +29,11 @@
 
 ### 📱 モバイル
 
-![猫の造船工房デモのモバイル画面](assets/readme/demo-mobile.png)
+<p align="center">
+  <img src="assets/readme/demo-mobile.png" width="300" alt="猫の造船工房デモのモバイル画面">
+</p>
+
+[15秒の動画を見る](media/launch.mp4)
 
 ## 🧩 画像から3Dへ
 

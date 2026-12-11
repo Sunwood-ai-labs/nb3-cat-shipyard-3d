@@ -29,7 +29,11 @@ The demo loads about 40 MB. It turns a single generated workshop illustration in
 
 ### 📱 Mobile
 
-![Mobile capture of the cat shipyard demo](assets/readme/demo-mobile.png)
+<p align="center">
+  <img src="assets/readme/demo-mobile.png" width="300" alt="Mobile capture of the cat shipyard demo">
+</p>
+
+[Watch the 15-second video](media/launch.mp4)
 
 ## 🧩 How it is made
 
