@@ -63,6 +63,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--lamp); outline-
 /* 録画用 */
 .recording .plate, .recording .slipway { display: none; }
 .recording #stage { inset: 0; }
+.caption { display: none; }
+.recording .caption { display: block; position: fixed; left: 6vw; bottom: 9vh; margin: 0; padding: .55em 1.1em; font: 700 clamp(1.4rem, 3.4vw, 3.4rem)/1.2 'Shippori Mincho', serif; letter-spacing: .12em; color: var(--paper); background: var(--hull); border: 2px solid var(--paper); box-shadow: 0 .4rem 1.4rem #0008; opacity: 0; z-index: 3; }
+.recording .caption.on { opacity: 1; }
 
 /* 縦長の画面: 題字 → 工房 → レール の順に積む */
 @media (max-aspect-ratio: 1/1) {

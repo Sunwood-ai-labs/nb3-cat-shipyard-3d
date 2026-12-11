@@ -365,7 +365,16 @@ try {
     requestAnimationFrame(loop)
   }
   // 録画と確認用: 時刻を指定して1コマを描く
-  window.show = {duration: DURATION, seek: t => { manual = true; time = t; draw(t); showProgress() }}
+  // 動画用の字幕。?record のときだけ出す
+  const CAPTIONS = [[0.2, 1.6, '1枚の絵'], [1.8, 4.2, '深度で立体に'], [6.6, 9.2, '船だけ切り離して進水']]
+  const caption = recording ? document.body.appendChild(Object.assign(document.createElement('p'), {className: 'caption'})) : null
+  const setCaption = t => {
+    if (!caption) return
+    const hit = CAPTIONS.find(([a, b]) => t >= a && t < b)
+    caption.textContent = hit ? hit[2] : ''
+    caption.classList.toggle('on', !!hit)
+  }
+  window.show = {duration: DURATION, seek: t => { manual = true; time = t; draw(t); setCaption(t); showProgress() }}
   // 動きを減らす設定の人には、完成した工房の静止画から始める
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) playing = false
   resize()
