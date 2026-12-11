@@ -1,0 +1,82 @@
+/* 色は絵から。船の赤、帆と紙の生成り、ランタンの橙、工房の焦げ茶 */
+:root {
+  --ink: #17100b;
+  --paper: #f3e9d8;
+  --hull: #d0341f;
+  --lamp: #ffb457;
+  --mincho: "Shippori Mincho", "Yu Mincho", "Hiragino Mincho ProN", serif;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--ink); color: var(--paper); font-family: var(--mincho); overflow: hidden; height: 100dvh; }
+
+/* 絵には何も重ねず、レールは下の帯に置く */
+:root { --dock: 84px; }
+#stage { position: fixed; inset: 0 0 var(--dock) 0; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#stage canvas:active { cursor: grabbing; }
+
+/* 船の名札のような縦書きの題字 */
+.plate { position: fixed; top: max(1.4rem, env(safe-area-inset-top)); left: 1.6rem; display: flex; flex-direction: row-reverse;
+  align-items: flex-start; gap: .7rem; pointer-events: none; text-shadow: 0 1px 12px #000c; }
+.plate h1 { writing-mode: vertical-rl; font-size: clamp(1.6rem, 4.6vh, 2.8rem); font-weight: 800; letter-spacing: .18em; }
+.plate p { writing-mode: vertical-rl; background: var(--hull); padding: .7em .3em; font-size: .95rem; letter-spacing: .3em; text-shadow: none; }
+.plate::before { content: ""; position: absolute; inset: -3rem -3.5rem -3rem -3rem; z-index: -1;
+  background: radial-gradient(closest-side, #17100bbf, #17100b00); }
+
+/* 進水レールがそのまま進行バー */
+.slipway { position: fixed; left: 0; right: 0; bottom: 0; height: var(--dock); display: flex; align-items: center; gap: 1.4rem;
+  padding: 0 1.8rem env(safe-area-inset-bottom); background: var(--ink); }
+.play { flex: none; width: 44px; height: 44px; border: 1px solid #f3e9d880; border-radius: 50%; background: #17100b99;
+  color: var(--paper); cursor: pointer; display: grid; place-items: center; }
+.play::before { content: ""; width: 12px; height: 14px; border-inline: 4px solid currentColor; }
+.play[data-state="paused"]::before { width: 0; height: 0; border-block: 8px solid transparent; border-inline: 13px solid transparent;
+  border-left-color: currentColor; border-right-width: 0; margin-left: 3px; }
+.play[data-state="ended"]::before { content: "↻"; border: 0; width: auto; height: auto; font-size: 1.35rem; line-height: 1; }
+
+.track { position: relative; flex: 1; height: 62px; --at: 0; }
+.rail { position: absolute; left: 0; right: 0; top: 24px; height: 9px; border-block: 1px solid #f3e9d899;
+  background: repeating-linear-gradient(90deg, #f3e9d84d 0 3px, transparent 3px 14px); }
+.rail::after { content: ""; position: absolute; left: 0; top: -1px; height: 1px; width: calc(var(--at) * 100%); background: var(--hull); box-shadow: 0 8px 0 var(--hull); }
+.boat { position: absolute; width: 38px; top: -2px; left: calc(var(--at) * 100%); transform: translateX(-50%); pointer-events: none; }
+.boat .hull { fill: var(--hull); }
+.boat .sail { fill: var(--paper); }
+#chapters { list-style: none; padding: 0; }
+#chapters li { position: absolute; top: 20px; transform: translateX(-50%); }
+#chapters li:first-child { transform: none; }
+#chapters button { font: inherit; font-size: .85rem; background: none; border: 0; color: #f3e9d8a6; cursor: pointer;
+  min-width: 44px; padding: 18px 6px 4px; letter-spacing: .08em; white-space: nowrap; position: relative; }
+#chapters button::before { content: ""; position: absolute; top: 2px; left: 50%; width: 1px; height: 13px; background: var(--paper); }
+#chapters li:first-child button { text-align: left; padding-left: 0; }
+#chapters li:first-child button::before { left: 0; }
+#chapters button[aria-current="step"] { color: var(--paper); font-weight: 800; }
+#chapters button[aria-current="step"]::before { background: var(--lamp); width: 3px; }
+.how { flex: none; color: var(--paper); font-size: .9rem; text-decoration: none; border-bottom: 1px solid var(--hull); padding-bottom: 3px; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+
+.loader { position: fixed; inset: 0; display: none; place-content: center; justify-items: center; gap: 1rem; background: var(--ink); z-index: 2; padding: 2rem; text-align: center; }
+.loading .loader { display: grid; }
+.loader progress { appearance: none; width: min(18rem, 70vw); height: 3px; border: 0; background: #f3e9d833; }
+.loader progress::-webkit-progress-bar { background: #f3e9d833; }
+.loader progress::-webkit-progress-value { background: var(--hull); }
+.loader progress::-moz-progress-bar { background: var(--hull); }
+
+/* 録画用 */
+.recording .plate, .recording .slipway { display: none; }
+.recording #stage { inset: 0; }
+
+/* 縦長の画面: 題字 → 工房 → レール の順に積む */
+@media (max-aspect-ratio: 1/1) {
+  #stage { inset: auto 0; top: calc(50% - min(50vw, 33dvh)); height: min(100vw, 66dvh); }
+  .plate { top: max(1.2rem, env(safe-area-inset-top)); left: 0; right: 0; flex-direction: column; align-items: center; gap: .4rem; }
+  .plate::before { display: none; }
+  .plate h1, .plate p { writing-mode: horizontal-tb; }
+  .plate h1 { font-size: clamp(1.5rem, 7.5vw, 2.4rem); }
+  .plate p { padding: .15em .9em; }
+  .slipway { height: auto; flex-wrap: wrap; justify-content: space-between; row-gap: 1.2rem; padding: 0 1.4rem max(1.2rem, env(safe-area-inset-bottom)); background: none; }
+  .track { order: -1; flex: 0 0 100%; }
+  #chapters button { color: transparent; }
+  #chapters button[aria-current="step"] { color: var(--paper); }
+  #chapters li:last-child { transform: translateX(-100%); }
+  #chapters li:last-child button::before { left: auto; right: 0; }
+  #chapters li:last-child button { text-align: right; padding-right: 0; }
+}

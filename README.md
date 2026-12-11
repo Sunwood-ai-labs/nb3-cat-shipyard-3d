@@ -1,58 +1,90 @@
-# Nano Banana 3 の1枚絵を、回せる3Dにする
+<p align="center">
+  <img src="assets/readme/header.png" alt="A cat-run shipyard, a red boat, and a small 3D launch demo">
+</p>
 
-猫の造船工房を Nano Banana 3 で1枚生成し、同じ Nano Banana 3 に深度も描かせて、ブラウザでドラッグして回せる3Dにする実験です。
+<h1 align="center">🐈 Cat Shipyard in 3D</h1>
 
-![回している様子](media/orbit.jpg)
+<p align="center">One Nano Banana 3 illustration becomes a small, turnable Three.js shipyard and a 15-second launch.</p>
 
-- ブラウザで回せるデモ(約30MB読み込みます): https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/
-- 動画: [media/orbit.mp4](media/orbit.mp4)
+<p align="center">
+  <a href="https://github.com/Sunwood-ai-labs/nb3-cat-shipyard-3d/actions/workflows/ci.yml"><img src="https://github.com/Sunwood-ai-labs/nb3-cat-shipyard-3d/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/Sunwood-ai-labs/nb3-cat-shipyard-3d/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Sunwood-ai-labs/nb3-cat-shipyard-3d" alt="MIT License"></a>
+</p>
 
-## 手順
+<p align="center">
+  <a href="https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/"><img src="https://img.shields.io/badge/Live%20demo-Open-496b55?logo=three.js&logoColor=white" alt="Open the live demo"></a>
+  <a href="README.md"><img src="https://img.shields.io/badge/English-English-6b4637" alt="English README"></a>
+  <a href="README.ja.md"><img src="https://img.shields.io/badge/日本語-日本語版-6b4637" alt="日本語版 README"></a>
+</p>
 
-使ったプロンプトは [prompts/](prompts/) の4本です。モデルは `gemini-nano-banana-3`、画像は 16:9 の 2K(2720×1530)です。
+## 🎬 Demo
 
-| 順 | 作るもの | 渡すもの | プロンプト |
-|---|---|---|---|
-| 1 | 色の画像 | 文章のみ | [1-image.txt](prompts/1-image.txt) |
-| 2 | 深度マップ(虹色) | 1の画像 | [2-depth.txt](prompts/2-depth.txt) |
-| 3 | 法線マップ | 1の画像 | [3-normals.txt](prompts/3-normals.txt) |
-| 4 | 猫と船を消した背景(レイヤー分解) | 1の画像 | [4-background.txt](prompts/4-background.txt) |
-| 5 | 背景の深度マップ | 4の背景 | [2-depth.txt](prompts/2-depth.txt) |
+The demo loads about 40 MB. It turns a single generated workshop illustration into a shallow 3D scene. Drag to rotate it a little; the launch animation plays through on its own.
 
-2〜5 は Interactions API で呼びました。4の背景は JPEG にして `docs/bg_layer_0.jpg` に置いています。
+**The 15-second sequence:** curled wood shavings gather into the workshop, the camera moves closer, the red boat slides down its rails through the doors toward the harbor, dusk falls and lanterns light, then the cats see the boat off.
 
-## 3Dにする
+### 🖥️ Desktop
 
-1. 虹色の深度をメートルに戻す
-2. 4画素おきに点を並べて三角形でつなぎ、奥行きが急に変わるところは切る
-3. 後ろに、背景だけで作ったメッシュを敷く
-4. 扉の向こうは、空と港の切り抜きを1枚の板にして足す
-5. ライトを足さず、色の画像をそのまま貼る
+![Desktop capture of the cat shipyard demo](assets/readme/demo-desktop.png)
 
+### 📱 Mobile
+
+![Mobile capture of the cat shipyard demo](assets/readme/demo-mobile.png)
+
+## 🧩 How it is made
+
+Four prompts in [prompts/](prompts/) produce the color image, its depth map, a normal map, and an inpainted workshop background. The same depth prompt is also used for that background. The build decodes the rainbow depth into geometry and combines the color image and background in Three.js.
+
+```text
+Nano Banana 3: color image + depth + normals + clean background
+                         ↓
+           Python build → docs/data/
+                         ↓
+       Three.js scene → GitHub Pages
 ```
-pip install numpy pillow playwright
-python docs/build.py     # メッシュを作り直す
-python docs/measure.py   # ドラッグ操作の確認と FPS 計測(Windows の Chrome)
-python record.py         # 動画を録り直す(Chrome と ffmpeg)
+
+The normal map is generated for the lantern lighting pass. The project started from the image-and-depth-to-3D experiment in [this post by Kabumaru](https://x.com/kabumaru555/status/2131043980486004759); the shipyard subject and its sequence are original to this repository.
+
+## 🛠️ Build and record
+
+From the repository root, build the scene data with Python 3.10 or newer and [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv run --with numpy --with pillow python tools/build.py
 ```
 
-## やってみて分かったこと
+This reads the source maps in `assets/source/` and writes the generated scene data to `docs/data/`. Open `docs/index.html` through a local web server or GitHub Pages to view the demo. The deployed demo is at <https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/>.
 
-- 深度だけの1枚メッシュは、無限遠の空が抜けて黒くなり、猫や船の裏も黒い影になりました
-- 「猫と船を消した背景」を生成して後ろに敷くと、裏の黒抜けがほぼ埋まりました
-- 元の画像と背景は、77% の画素がほぼ同じ色でした。その画素で比べた深度の比は中央値 1.00 で、そのまま重ねられました
-- 光と影は色の画像に入っているので、ライトと法線を足さない方が元の絵に近くなりました。法線は生成しましたが、完成版では使っていません
+To record the 15-second launch video, install Playwright and make Chrome and FFmpeg available on `PATH`, then run:
 
-## 計測
+```bash
+uv run --with playwright python tools/record.py
+```
 
-三角形 997,232。RTX 3060、1920×1080 のヘッドレス Chrome で平均 59.95 FPS([docs/benchmark.json](docs/benchmark.json))。
+The recording is written to `media/launch.mp4`. The CI workflow checks README structure and Python syntax; it does not generate meshes or launch a browser.
 
-## できないこと
+Run the same lightweight README and Python checks locally with `python scripts/check.py`.
 
-見えていなかった側は作れません。大きく回すと破綻するので、正面から左右に少し回す使い方です。輪郭にはギザギザが残ります。
+## 🧭 Repository map
 
-## クレジット
+```text
+assets/source/   Generated color, depth, normal, and background images
+prompts/         The four generation prompts and their notes
+tools/           Scene-data builder and browser recorder
+docs/            Three.js demo and generated scene data
+media/           Launch video and poster
+skills/          Reusable Nano Banana 3D diorama workflow
+```
 
-- 画像1枚と深度から3Dにする遊びのきっかけ: [かぶまるさんの投稿](https://x.com/kabumaru555/status/2131043980486004759)。題材とプロンプトはこの実験用に作りました
-- 虹色の深度を復号する方法: [xikhar/playbanana3](https://github.com/xikhar/playbanana3)(MIT)
-- 表示: [Three.js](https://threejs.org/)(MIT)
+The [reproduction skill](skills/nano-banana-3d-diorama/SKILL.md) documents the workflow for Claude Code and Codex.
+
+## ⚠️ Limits
+
+This is a 2.5D reconstruction from one camera view, not a complete 3D model. Hidden sides are not inferred, and large rotations make the scene break apart. Close views still show jagged edges, and parts of the deck can appear to flow because the source image is being projected onto shallow geometry.
+
+## 📜 Credits and license
+
+- The depth-map decoding approach is based on [xikhar/playbanana3](https://github.com/xikhar/playbanana3) (MIT); its license is in [`tools/PLAYBANANA3-LICENSE.txt`](tools/PLAYBANANA3-LICENSE.txt).
+- The renderer is [Three.js](https://threejs.org/) (MIT); its license is in [`docs/vendor/THREE-LICENSE.txt`](docs/vendor/THREE-LICENSE.txt).
+- Original project code and documentation are under the [MIT License](LICENSE). Third-party notices are collected in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+

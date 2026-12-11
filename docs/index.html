@@ -1,115 +1,46 @@
 <!doctype html>
 <html lang="ja">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nano Banana 3 で作った猫の造船工房を3Dで回す</title>
-<style>
-  body { margin: 0; background: #181818; color: #eee; font: 16px system-ui; }
-  canvas { display: block; width: min(100vw, calc(100dvh * 16 / 9)); aspect-ratio: 16 / 9; margin: auto; touch-action: none; cursor: grab; }
-  p { position: fixed; bottom: 0; left: 1rem; padding: .6rem; background: #181818; }
-</style>
-<p id="status">読み込み中</p>
-<script type="module">
-import * as THREE from './three.module.min.js'
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>猫の造船工房 進水式 | Nano Banana 3 の1枚絵を3Dに</title>
+  <meta name="description" content="Nano Banana 3 で描いた1枚の絵と深度から作った、猫の造船工房の進水式。">
+  <meta property="og:title" content="猫の造船工房 進水式">
+  <meta property="og:description" content="Nano Banana 3 の1枚絵と深度から作った3Dの進水式。">
+  <meta property="og:image" content="https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/data/color.jpg">
+  <meta name="theme-color" content="#17100b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d0341f' d='M3 16h26l-6 11H9z'/%3E%3Cpath fill='%23f3e9d8' d='M15 3h2v13h-2zm3 2 9 9h-9z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+  <main id="stage" aria-label="猫の造船工房の3D表示。ドラッグで少し回せます"></main>
 
-const status = document.getElementById('status')
-const read = async name => {
-  const response = await fetch(name)
-  if (!response.ok) throw new Error(`HTTP ${response.status} ${name}`)
-  return response
-}
+  <header class="plate">
+    <h1>猫の造船工房</h1>
+    <p>進水式</p>
+  </header>
 
-try {
-  const meta = await read('mesh.json').then(r => r.json())
-  const loader = new THREE.TextureLoader()
-  const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x2a1c12)
-  let vertices = 0
-  const add = async (texturePath, position, uv, index, wrapS) => {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
-    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-    geometry.setIndex(new THREE.BufferAttribute(index, 1))
-    const texture = await loader.loadAsync(texturePath)
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.anisotropy = 8
-    if (wrapS) texture.wrapS = wrapS
-    vertices += geometry.attributes.position.count
-    scene.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({map: texture, side: THREE.DoubleSide})))
-  }
-  // 写真の光と影は色画像に入っているので、ライトを足さずにそのまま貼る
-  for (const part of meta.meshes) {
-    const [position, uv, index] = await Promise.all(['position', 'uv', 'index']
-      .map(name => read(`${part.prefix}-${name}.bin`).then(r => r.arrayBuffer())))
-    await add(part.texture, new Float32Array(position), new Float32Array(uv), new Uint32Array(index))
-  }
-  const {texture, position, uv, index} = meta.backdrop
-  await add(texture, new Float32Array(position.flat()), new Float32Array(uv.flat()), new Uint32Array(index),
-    THREE.MirroredRepeatWrapping)
-  const renderer = new THREE.WebGLRenderer({antialias: true})
-  renderer.setPixelRatio(1)
-  renderer.setSize(1920, 1080, false)
-  const canvas = renderer.domElement
-  document.body.prepend(canvas)
-  const camera = new THREE.PerspectiveCamera(meta.vertical_fov, 16 / 9, 0.03, 150)
-  camera.zoom = 1.15 // 回したときに画像の外側が見えにくいよう、少し寄る
-  camera.updateProjectionMatrix()
-  const radius = meta.meshes[0].depth_m_median * .75
-  const focus = new THREE.Vector3(0, 0, -radius)
-  let yaw = 0
-  let pitch = 0
-  const render = () => {
-    camera.position.set(radius * Math.cos(pitch) * Math.sin(yaw), radius * Math.sin(pitch),
-      focus.z + radius * Math.cos(pitch) * Math.cos(yaw))
-    camera.lookAt(focus)
-    renderer.render(scene, camera)
-  }
-  let pointer = null
-  canvas.onpointerdown = event => {
-    pointer = [event.clientX, event.clientY]
-    canvas.setPointerCapture(event.pointerId)
-  }
-  canvas.onpointerup = canvas.onpointercancel = () => { pointer = null }
-  canvas.onpointermove = event => {
-    if (!pointer) return
-    yaw -= (event.clientX - pointer[0]) * .002
-    pitch = THREE.MathUtils.clamp(pitch + (event.clientY - pointer[1]) * .002, -1.45, 1.45)
-    pointer = [event.clientX, event.clientY]
-    render()
-  }
-  canvas.ondblclick = () => { yaw = pitch = 0; render() }
-  render()
-  const gl = renderer.getContext()
-  const debug = gl.getExtension('WEBGL_debug_renderer_info')
-  window.experiment = {
-    pose: () => ({yaw, pitch, position: camera.position.toArray()}),
-    gpu: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
-    vertices,
-    triangles: renderer.info.render.triangles,
-    canvas: [gl.drawingBufferWidth, gl.drawingBufferHeight],
-    benchmark: () => new Promise(resolve => {
-      let start
-      let frames = 0
-      yaw = pitch = 0
-      function frame(now) {
-        start ??= now
-        const elapsed = now - start
-        yaw = 2 * Math.PI * Math.min(1, elapsed / 12000)
-        render()
-        if (elapsed < 12000) {
-          if (elapsed > 0) frames++
-          requestAnimationFrame(frame)
-        } else {
-          resolve({frames: frames + 1, elapsed_ms: elapsed, fps: (frames + 1) * 1000 / elapsed,
-            orbit_degrees: 360})
-        }
-      }
-      requestAnimationFrame(frame)
-    })
-  }
-  status.textContent = 'ドラッグで回転 · ダブルクリックで正面に戻る'
-} catch (error) {
-  status.textContent = error.message
-  throw error
-}
-</script>
+  <nav class="slipway" aria-label="場面の移動">
+    <button id="play" class="play" type="button" aria-label="一時停止"></button>
+    <div class="track">
+      <div class="rail" aria-hidden="true"></div>
+      <svg class="boat" viewBox="0 0 44 30" aria-hidden="true">
+        <path class="sail" d="M21 1h2v17h-2zM25 3l12 13H25z"/>
+        <path class="hull" d="M2 18h40l-8 11H10z"/>
+      </svg>
+      <ol id="chapters"></ol>
+    </div>
+    <a class="how" href="https://github.com/Sunwood-ai-labs/nb3-cat-shipyard-3d">作り方</a>
+  </nav>
+
+  <div class="loader" role="status">
+    <p id="status">木材を運んでいます</p>
+    <progress id="progress" max="1" value="0"></progress>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
