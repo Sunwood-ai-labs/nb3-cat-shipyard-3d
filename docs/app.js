@@ -1,4 +1,5 @@
 import * as THREE from './vendor/three.module.min.js'
+import {createOrigamiLighting, origamiLighting} from './origami-light.js'
 
 
 /* 猫の造船工房 進水式
@@ -12,7 +13,7 @@ const SCENES = {
   },
   origami: {
     data: 'data/origami/',
-    chapters: [[0, '一枚絵'], [1.6, '折り合わせ'], [4.4, '箱庭'], [6.6, '飛び立ち'], [9.4, '夕映え'], [12.8, '見送り']],
+    chapters: [[0, '一枚絵'], [1.6, '折り合わせ'], [4.4, '箱庭'], [6.6, '飛び立ち'], [9.4, '夕映え'], [12.8, '月夜']],
     captions: [[0.2, 1.6, '1枚の絵'], [1.8, 4.2, '紙の断片が庭になる'], [6.6, 9.2, '折り鶴が飛び立つ']],
   },
 }
@@ -45,16 +46,7 @@ const shared = {
 }
 
 // 夕暮れの色とランタンの光。表面の向きは Nano Banana 3 の法線マップを使う
-const lighting = origami ? /* glsl */`
-  uniform float uDusk;
-  vec3 relight(vec3 base, vec3 world, vec3 n, float depth) {
-    float sunlight = max(dot(n, normalize(vec3(-0.55, 0.46, 0.58))), 0.0);
-    float sky = smoothstep(-0.04, 0.48, world.y / depth);
-    vec3 shade = base * vec3(0.69, 0.61, 0.76);
-    vec3 amber = base * vec3(0.45, 0.20, 0.065) * sunlight;
-    vec3 sunset = mix(shade + amber, base * vec3(1.06, 0.77, 0.73), sky * 0.85);
-    return mix(base, sunset, uDusk);
-  }` : /* glsl */`
+const lighting = origami ? origamiLighting : /* glsl */`
   uniform float uDusk;
   uniform vec3 uLamp[4];
   uniform float uLampOn[4];
@@ -74,13 +66,13 @@ const lighting = origami ? /* glsl */`
     return mix(night, far, outside);
   }`
 
-const surfaceMaterial = (map, normalMap, isScenery = false) => new THREE.ShaderMaterial({
+const surfaceMaterial = (map, normalMap, isScenery = false, nightMap = null) => new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {...shared, uMap: {value: map}, uNormal: {value: normalMap}, uHasNormal: {value: normalMap ? 1 : 0},
     uOffset: {value: new THREE.Vector3()},
     uScenery: {value: isScenery ? 1 : 0}, uShadow: {value: 0},
     uWing: {value: 0}, uBank: {value: 0},
-    uPivot: {value: new THREE.Vector3()}},
+    uPivot: {value: new THREE.Vector3()}, uNightMap: {value: nightMap ?? map}, uHasNight: {value: nightMap ? 1 : 0}},
   vertexShader: /* glsl */`
     uniform vec3 uOffset;
     ${origami ? 'uniform vec3 uPivot; uniform float uWing; uniform float uBank;' : ''}
@@ -98,13 +90,15 @@ const surfaceMaterial = (map, normalMap, isScenery = false) => new THREE.ShaderM
     }`,
   fragmentShader: /* glsl */`
     uniform sampler2D uMap; uniform sampler2D uNormal; uniform float uHasNormal; uniform float uBuild;
-    ${origami ? 'uniform float uScenery; uniform float uShadow;' : ''}
+    ${origami ? `uniform float uScenery, uShadow, uBank, uHasNight, uSkyShift;
+      uniform sampler2D uNightMap;` : ''}
     varying vec2 vUv; varying vec3 vWorld; varying vec3 vHome; varying vec3 vNormal2;
     ${lighting}
     void main() {
       // 手前から奥へ順に面が現れる
       float front = pow(clamp((uBuild - 0.55) / 0.45, 0.0, 1.0), ${origami ? '1.45' : '2.0'}) * 11.0;
-      float away = min(length(vHome), 10.0);
+      float distanceFromOrigin = length(vHome);
+      float away = min(distanceFromOrigin, 10.0);
       if (away > front && uBuild < 1.0) discard;
       vec3 base = texture2D(uMap, vUv).rgb;
       vec3 n = normalize(vNormal2);
@@ -116,16 +110,31 @@ const surfaceMaterial = (map, normalMap, isScenery = false) => new THREE.ShaderM
           // The original normal map still contains the crane and the area around its shadow.
           float untouched = smoothstep(0.19, 0.31, abs(vUv.x - 0.52));
           n = normalize(mix(vec3(0.0, 0.0, 1.0), normalize(mapped), untouched * 0.8));
-        } else n = normalize(mapped);` : 'n = normalize(mapped);'}
+        } else {
+          float c = cos(uBank), s = sin(uBank);
+          mapped.xy = mat2(c, s, -s, c) * mapped.xy;
+          n = normalize(mapped);
+        }` : 'n = normalize(mapped);'}
       }
       ${origami ? `
       if (uShadow > 0.0) {
         vec2 d = (vUv - vec2(0.59, 0.22)) / vec2(0.114, 0.092);
         base *= 1.0 - uShadow * 0.23 * exp(-2.5 * dot(d, d));
       }` : ''}
-      vec3 color = relight(base, vWorld, n, -vHome.z);
+      ${origami ? `
+      float authored = uHasNight * uPaperLight.y;
+      vec2 nightUv = vUv;
+      if (uScenery > 0.5 && authored > 0.0) {
+        // The night foreground has baked lanterns and omits rocks that the daytime mesh still carries.
+        authored *= smoothstep(6.0, 16.0, -vHome.z);
+        nightUv.x -= uSkyShift * smoothstep(32.0, 39.0, -vHome.z) * smoothstep(0.65, 0.76, vUv.y);
+      }
+      vec3 nightBase = authored > 0.0 ? texture2D(uNightMap, nightUv).rgb : vec3(0.0);
+      vec3 color = relightPaper(base, vWorld, n, -vHome.z, nightBase, authored);` :
+      'vec3 color = relight(base, vWorld, n, -vHome.z);'}
       color += ${origami ? 'vec3(0.30, 0.32, 0.29)' : 'vec3(1.0, 0.72, 0.35)'} *
-        (1.0 - smoothstep(0.0, 0.18, front - away)) * step(uBuild, 0.999);
+        ${origami ? 'step(distanceFromOrigin, front) * ' : ''}(1.0 - smoothstep(0.0, 0.18, front - ${origami ? 'distanceFromOrigin' : 'away'}))
+        * step(uBuild, 0.999);
       gl_FragColor = vec4(color, 1.0);
     }`,
 })
@@ -163,9 +172,26 @@ try {
   }
   const [color, normals, background, door] = await Promise.all(
     ['color.jpg', 'normals.jpg', 'background.jpg', 'doorway.jpg'].map(texture))
+  const [nightColor, nightBackground] = origami && meta.night_textures
+    ? await Promise.all(['night_color.jpg', 'night_background.jpg'].map(texture))
+    : []
   const [fixed, boat, fill, objects, back] = await Promise.all(
     ['static', 'boat', 'fill', 'objects', 'background'].map(part))
   const scene = new THREE.Scene()
+
+  const glow = document.createElement('canvas')
+  glow.width = glow.height = 128
+  const g = glow.getContext('2d')
+  const gradient = g.createRadialGradient(64, 64, 2, 64, 64, 64)
+  gradient.addColorStop(0, 'rgba(255,244,210,1)')
+  gradient.addColorStop(0.16, 'rgba(255,190,90,0.95)')
+  gradient.addColorStop(0.4, 'rgba(255,140,40,0.28)')
+  gradient.addColorStop(1, 'rgba(255,120,20,0)')
+  g.fillStyle = gradient
+  g.fillRect(0, 0, 128, 128)
+  const glowTexture = new THREE.CanvasTexture(glow)
+  const gardenLight = origami ? createOrigamiLighting(scene, glowTexture, back, $('stage'), recording) : null
+  if (gardenLight) Object.assign(shared, gardenLight.uniforms)
 
   const geometryOf = (position, uv, index) => {
     const geometry = new THREE.BufferGeometry()
@@ -182,7 +208,7 @@ try {
   }
 
   if (!origami) add(geometryOf(...fixed), surfaceMaterial(color, normals))
-  const boatMaterial = surfaceMaterial(color, normals)
+  const boatMaterial = surfaceMaterial(color, normals, false, nightColor)
   add(geometryOf(...boat), boatMaterial)
   if (origami) {
     const bounds = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(boat[0], 3))
@@ -193,7 +219,7 @@ try {
   }
   const backGeometry = geometryOf(...back)
   backGeometry.computeVertexNormals()
-  const backMaterial = surfaceMaterial(background, origami ? normals : null, origami)
+  const backMaterial = surfaceMaterial(background, origami ? normals : null, origami, nightBackground)
   add(backGeometry, backMaterial)
 
   const plate = geometryOf(new Float32Array(meta.backdrop.position.flat()), new Float32Array(meta.backdrop.uv.flat()),
@@ -272,6 +298,7 @@ try {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uMap; uniform float uBuild;
+      ${origami ? 'uniform vec2 uPaperLight;' : ''}
       varying vec2 vUv; varying float vArrive; varying float vAway; varying float vSeed; varying float vAngle;
       void main() {
         float front = pow(clamp((uBuild - 0.55) / 0.45, 0.0, 1.0), ${origami ? '1.45' : '2.0'}) * 11.0;
@@ -286,24 +313,16 @@ try {
         material *= q.y < 0.0 ? 0.84 : 1.0;` : `
         if (vArrive < 0.9 && abs(q.y - q.x * q.x * 1.6) > 0.2) discard;
         vec3 material = mix(vec3(0.62, 0.40, 0.20), vec3(0.98, 0.80, 0.52), vSeed);`}
-        gl_FragColor = vec4(mix(material, texture2D(uMap, vUv).rgb, smoothstep(0.35, 0.95, vArrive)), 1.0);
+        vec3 paper = mix(material, texture2D(uMap, vUv).rgb, smoothstep(0.35, 0.95, vArrive));
+        ${origami ? `paper *= mix(mix(vec3(1.0), vec3(0.93, 0.66, 0.55), uPaperLight.x),
+          vec3(0.47, 0.60, 0.86), uPaperLight.y);` : ''}
+        gl_FragColor = vec4(paper, 1.0);
       }`,
   }))
   points.frustumCulled = false
   scene.add(points)
 
   // ランタン。梁から2つ、壁に1つ、船の上に1つ
-  const glow = document.createElement('canvas')
-  glow.width = glow.height = 128
-  const g = glow.getContext('2d')
-  const gradient = g.createRadialGradient(64, 64, 2, 64, 64, 64)
-  gradient.addColorStop(0, 'rgba(255,244,210,1)')
-  gradient.addColorStop(0.16, 'rgba(255,190,90,0.95)')
-  gradient.addColorStop(0.4, 'rgba(255,140,40,0.28)')
-  gradient.addColorStop(1, 'rgba(255,120,20,0)')
-  g.fillStyle = gradient
-  g.fillRect(0, 0, 128, 128)
-  const glowTexture = new THREE.CanvasTexture(glow)
   const boatTop = new THREE.Vector3(0.02, 0.17, -1.55)
   const homes = [new THREE.Vector3(-0.8, 0.52, -2.3), new THREE.Vector3(0.85, 0.52, -2.3),
     new THREE.Vector3(-1.35, 0.15, -3.8), boatTop]
@@ -318,6 +337,10 @@ try {
   const renderer = new THREE.WebGLRenderer({antialias: true})
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace
   renderer.setClearColor(origami ? 0xc3d0c4 : 0x3d2a1a)
+  const clearColor = new THREE.Color()
+  const morningSky = new THREE.Color(0xc3d0c4)
+  const duskSky = new THREE.Color(0x745467)
+  const nightSky = new THREE.Color(0x172343)
   const canvas = renderer.domElement
   $('stage').append(canvas)
   const flatImage = origami ? color.image : null
@@ -334,21 +357,20 @@ try {
     renderer.setSize(width, height, false)
     shared.uScale.value = height * renderer.getPixelRatio() / 1080
     camera.aspect = width / height
+    if (gardenLight) gardenLight.uniforms.uSkyShift.value = Math.max(0, (1.55 - camera.aspect) * 0.125)
     // 絵より横長の画面では上下を、縦長の画面では左右を切る
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(half * Math.min(1, meta.aspect / camera.aspect)))
     camera.updateProjectionMatrix()
   }
-  new ResizeObserver(() => { resize(); draw(time) }).observe($('stage'))
+  new ResizeObserver(() => { resize(); draw(time, time, performance.now()) }).observe($('stage'))
 
   const ease = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b)
   const radius = meta.focus_m
   let drag = [0, 0]
   let time = 0
-  const draw = (t, clock = t) => {
+  const draw = (t, clock = t, now) => {
     if (origami) {
-      flatImage.style.opacity = (1 - ease(0.95, 1.75, t)) * (1 - Math.min(1, 30 * Math.hypot(...drag)))
       shared.uBuild.value = t < 1.6 ? 1 - 0.73 * ease(0.9, 1.6, t) : 0.27 + 0.73 * ease(1.6, 4.4, t)
-      shared.uDusk.value = ease(9.4, 12.0, t)
       points.visible = shared.uBuild.value < 1
 
       const flight = ease(6.6, 14.5, t)
@@ -359,6 +381,11 @@ try {
       boatMaterial.uniforms.uWing.value = beat * 0.105
       boatMaterial.uniforms.uBank.value = flight * 0.19 + beat * 0.035
       backMaterial.uniforms.uShadow.value = 1 - rise
+      gardenLight.update(t, now, shared.uBuild.value, boatMaterial.uniforms, renderer.getPixelRatio())
+      const {x: dusk, y: night} = gardenLight.uniforms.uPaperLight.value
+      renderer.setClearColor(clearColor.copy(morningSky).lerp(duskSky, dusk).lerp(nightSky, night))
+      flatImage.style.opacity = (1 - ease(0.95, 1.75, t)) * (1 - Math.min(1, 30 * Math.hypot(...drag)))
+        * (1 - dusk)
 
       const approach = ease(3.5, 6.7, t) * (1 - ease(9.8, 13.8, t))
       const arc = Math.sin(Math.PI * ease(3.2, 11.0, t))
@@ -464,10 +491,10 @@ try {
   const loop = now => {
     if (!manual) {
       if (playing) time = Math.min(DURATION, time + Math.min(0.1, (now - (last ?? now)) / 1000))
-      draw(time, now / 1000)
+      draw(time, now / 1000, now)
       if (origami) setCaption(time)
       showProgress()
-    }
+    } else if (gardenLight?.transitioning()) draw(time, time, now)
     last = now
     requestAnimationFrame(loop)
   }

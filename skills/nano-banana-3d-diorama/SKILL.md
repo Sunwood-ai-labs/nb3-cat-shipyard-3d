@@ -59,7 +59,7 @@ uv run --with numpy --with pillow python tools/build.py
 
 ## シーンを追加する
 
-折り紙の実例は [制作メモとプロンプト](../../prompts/origami/README.md) を参照。出荷済みの5枚から Three.js 用データを作り直す場合は、リポジトリのルートで次を実行する。
+折り紙の実例は [制作メモとプロンプト](../../prompts/origami/README.md) を参照。同梱の素材から Three.js 用データを作り直す場合は、リポジトリのルートで次を実行する。
 
 ```powershell
 uv run --with numpy --with pillow python tools/build.py --scene origami
@@ -72,6 +72,12 @@ uv run --with playwright python tools/record.py --scene origami --shots
 2. `tools/build.py` の `SCENES` に ID と入力先、出力先 `docs/data/<scene>/` を登録する。 `--scene <scene>` で生成し、出力先にマニフェスト、テクスチャ、メッシュが揃うことを確認する。猫の既定パスは `assets/source/` と `docs/data/`。
 3. `docs/app.js` のシーン選択、データの参照先、アニメーションを新しい ID に対応させ、`docs/index.html` のピッカーに `?scene=<scene>` の項目を加える。今の分岐は猫と折り紙の2題材を扱う。別の題材では題名、チャプターと動かす物の演出も実装する。
 4. `tools/record.py` の `--scene` の選択肢に ID を加える。`--scene <scene> --shots` で両画面幅を撮影し、ピッカーで往復して、ロードから再生までを確認する。
+
+## 朝・夕・夜の時間帯を作る
+
+1. 昼の色画像と背景をそれぞれ参照にして、同じ構図・解像度で夜版に描き替える。[折り庭の夜素材プロンプト](../../prompts/origami/5-night.md)のようにカメラ、輪郭、画素位置を固定する。元画像と重ねて、折り鶴や地形の輪郭がずれていないか確かめる。
+2. 夜版を `assets/origami/source/night_color.jpg` と `assets/origami/source/night_background.jpg` に置く。元の深度、背景深度、法線を流用し、上の `--scene origami` コマンドで再ビルドする。色と深度が合わない箇所は、回転させて凹凸が目立つか確認する。
+3. 朝は元の絵の光を使う。夕は暖色の斜光を加え、夜は夜版のテクスチャに移りながら、法線に応じて月光と提灯の光を当てる。折り庭では [照明シェーダー](../../docs/origami-light.js) がこの切り替えを扱う。デモの「自動」「朝」「夕」「夜」を順に試し、テクスチャの境目、折り鶴の読みやすさ、切り替え時の白飛びを確認する。
 
 ## 実験で分かった制約と調整
 

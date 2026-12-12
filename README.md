@@ -21,7 +21,7 @@
 
 Open the [demo](https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/) and use the scene picker at the top to switch between 猫の造船工房 (Cat Shipyard) and 折り庭の朝 (Morning in the Origami Garden). Each scene plays a 15-second animation automatically. Drag for a small change in viewpoint, or use the timeline to revisit a moment.
 
-On the first visit to each scene, the demo downloads about **40 MB** for the shipyard or **39 MB** for the origami garden. It loads the selected scene only. On a slow or metered connection, use Wi-Fi and allow time for the progress bar to finish.
+On the first visit to each scene, the demo downloads about **40 MB** for the shipyard or **44 MB** for the origami garden. It loads the selected scene only. On a slow or metered connection, use Wi-Fi and allow time for the progress bar to finish.
 
 ### 🐈 Cat Shipyard
 
@@ -43,7 +43,9 @@ A single workshop illustration becomes a shallow 3D scene.
 
 ### 🕊️ Morning in the Origami Garden
 
-Paper fragments assemble into a garden of folded grass, stone terraces, and distant mountains. A red paper crane lifts off and the garden turns amber at dusk. The [origami prompts and production notes](prompts/origami/README.md) explain how the five source maps were made and how the crane was separated.
+Paper fragments assemble into a garden of folded grass, stone terraces, and distant mountains. A red paper crane lifts off as morning fades into dusk and then night. In the [origami demo](https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/?scene=origami), use the time-of-day controls to hold morning, dusk, or night, or select Auto to follow the animation.
+
+Night blends in two textures painted from the same viewpoint. The original depth and normals are reused, and the shader uses surface normals to shade the paper under moonlight and lantern light. The [origami production notes](prompts/origami/README.md) cover the original maps and crane cutout. The [night texture prompts](prompts/origami/5-night.md) cover the two additional images, which cost about $0.10 in total (estimate).
 
 #### 🖥️ Desktop
 
@@ -55,7 +57,13 @@ Paper fragments assemble into a garden of folded grass, stone terraces, and dist
   <img src="assets/readme/origami/demo-mobile.png" width="300" alt="Mobile capture of Morning in the Origami Garden">
 </p>
 
-[Watch the 15-second origami video](media/origami.mp4)
+[![Morning, dusk, and night video poster](media/origami-night-v2-poster.jpg)](media/origami-night-v2.mp4)
+
+[Watch the morning → dusk → night video (v2)](media/origami-night-v2.mp4)
+
+[![Night-only video poster](media/origami-night-only-v1-poster.jpg)](media/origami-night-only-v1.mp4)
+
+[Watch the night-only video](media/origami-night-only-v1.mp4)
 
 ## 🧩 How it is made
 
@@ -102,7 +110,7 @@ prompts/                Shipyard prompts
 prompts/origami/        Origami prompts and production notes
 tools/           Scene-data builder and browser recorder
 docs/            Three.js demo and generated scene data
-media/           Launch video and poster
+media/           Demo videos and posters
 skills/          Reusable Nano Banana 3D diorama workflow
 ```
 
@@ -110,7 +118,7 @@ The [reproduction skill](skills/nano-banana-3d-diorama/SKILL.md) documents the w
 
 ## ⚠️ Limits
 
-Each diorama reconstructs shallow 2.5D geometry from a single camera view. Hidden surfaces are missing, close views expose jagged edges, and moving the camera too far or moving a cut-out too far from its original position reveals gaps and warped shapes. In the shipyard, parts of the deck can appear to flow. In the origami garden, the paper edges and the crane silhouette show these limits.
+Each diorama reconstructs shallow 2.5D geometry from a single camera view. Hidden surfaces are missing, close views expose jagged edges, and moving the camera too far or moving a cut-out too far from its original position reveals gaps and warped shapes. In the shipyard, parts of the deck can appear to flow. In the origami garden, the paper edges and the crane silhouette show these limits. Touch controls on a physical phone remain unverified.
 
 ## 📜 Credits and license
 

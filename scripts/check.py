@@ -23,19 +23,23 @@ def check_origami() -> None:
     source = ROOT / "assets/origami/source"
     prompts = ROOT / "prompts/origami"
     data = ROOT / "docs/data/origami"
-    for name in ("color.jpg", "depth.png", "normals.jpg", "background.jpg", "background-depth.png"):
+    night_textures = ("night_color.jpg", "night_background.jpg")
+    source_textures = ("color.jpg", "depth.png", "normals.jpg", "background.jpg", "background-depth.png")
+    for name in source_textures + night_textures:
         path = source / name
         if path.stat().st_size == 0:
             raise ValueError(f"{path.relative_to(ROOT)} is empty")
     json.loads((source / "scene.json").read_text(encoding="utf-8"))
-    for name in ("README.md", "1-image.md", "2-depth.md", "3-normals.md", "4-background.md"):
+    for name in ("README.md", "1-image.md", "2-depth.md", "3-normals.md", "4-background.md", "5-night.md"):
         path = prompts / name
         if not path.read_text(encoding="utf-8").strip():
             raise ValueError(f"{path.relative_to(ROOT)} is empty")
 
     manifest = json.loads((data / "scene.json").read_text(encoding="utf-8"))
+    if manifest["night_textures"] is not True:
+        raise ValueError("docs/data/origami/scene.json: night textures must be enabled")
     payload_bytes = 0
-    for name in ("color.jpg", "normals.jpg", "background.jpg", "doorway.jpg"):
+    for name in ("color.jpg", "normals.jpg", "background.jpg", "doorway.jpg") + night_textures:
         path = data / name
         size = path.stat().st_size
         if size == 0:

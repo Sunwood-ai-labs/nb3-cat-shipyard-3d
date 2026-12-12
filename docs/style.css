@@ -94,6 +94,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--lamp); outline-
 .origami .scene-picker a[aria-current] { color: #244b4a; background: #deebe5; box-shadow: inset 0 -2px var(--lamp); }
 .origami #stage { inset: var(--mast) 2rem var(--dock); background: #d8e2db; border: 1px solid #838c79; }
 .origami .flat-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.origami #stage::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 43%, transparent 38%, #080e24 100%);
+  opacity: var(--vignette, 0); }
+.light-picker { position: fixed; top: 26px; right: 16rem; display: flex;
+  background: #fffcf6; border: 1px solid var(--fold); }
+.light-picker button { min-width: 44px; min-height: 44px; padding: 0 .55em; border: 0;
+  background: transparent; color: var(--paper); font: inherit; font-size: .82rem; cursor: pointer; }
+.light-picker button + button { border-inline-start: 1px solid #dde5df; }
+.light-picker button[aria-pressed="true"] { background: #deebe5; box-shadow: inset 0 -2px var(--lamp); }
+.loading .light-picker { visibility: hidden; }
 .origami .slipway { background: none; padding-inline: 2rem; }
 .origami .play { border-color: #867b70; border-radius: 3px; background: #fffcf6; }
 .origami .rail { top: 26px; height: 1px; border: 0; background: repeating-linear-gradient(90deg, #658d83 0 6px, transparent 6px 11px); }
@@ -127,8 +137,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--lamp); outline-
   #chapters li:last-child button { text-align: right; padding-right: 0; }
   .origami .plate { top: max(1.4rem, env(safe-area-inset-top)); left: 0; right: 0; }
   .origami .scene-picker { top: max(7rem, env(safe-area-inset-top)); right: 50%; }
+  .origami .light-picker { position: absolute; top: auto; left: 50%; right: auto;
+    bottom: calc(50% + min(50vw, 33dvh) + .6rem); transform: translateX(-50%); }
   .origami #stage { inset: auto 0; top: calc(50% - min(50vw, 33dvh)); border-inline: 0; }
   .origami .slipway { padding-inline: 1.4rem; }
   .origami #chapters button { color: transparent; }
   .origami.recording #stage { height: 100%; }
+}
+
+@media (max-aspect-ratio: 1/1) and (max-height: 740px) {
+  .origami .light-picker { bottom: auto; top: calc(50% + min(50vw, 33dvh) + .45rem); }
 }

@@ -134,6 +134,13 @@ def main():
     for name in ('depth.png', 'normals.jpg', 'background.jpg', 'background-depth.png'):
         if Image.open(source / name).size != size:
             raise SystemExit(f'STOP: {name} の画素数が color.jpg と違います')
+    night_names = ('night_color.jpg', 'night_background.jpg') if scene_id == 'origami' else ()
+    has_night = bool(night_names) and all((source / name).is_file() for name in night_names)
+    if has_night:
+        for name in night_names:
+            with Image.open(source / name) as night_image:
+                if night_image.size != size:
+                    raise SystemExit(f'STOP: {name} の画素数が color.jpg と違います')
     camera = Camera(*size, config['vertical_fov'])
     far = config['far_m']
     near_limit = config['moving_object_max_depth_m']
@@ -191,11 +198,19 @@ def main():
 
     for name in ('color.jpg', 'normals.jpg', 'background.jpg'):
         shutil.copyfile(source / name, out / name)
+    if has_night:
+        for name in night_names:
+            shutil.copyfile(source / name, out / name)
+    else:
+        for name in night_names:
+            (out / name).unlink(missing_ok=True)
     scene = dict(vertical_fov=config['vertical_fov'], aspect=size[0] / size[1],
                  focus_m=float(np.nanmedian(depth)) * .75, parts=parts,
                  backdrop=dict(position=corners, uv=uvs, index=[0, 2, 1, 1, 2, 3]),
                  rails=[nearest(*p) for p in config['rail_points_px']],
                  bytes=sum(f.stat().st_size for f in out.iterdir() if f.is_file() and f.name != 'scene.json'))
+    if has_night:
+        scene['night_textures'] = True
     (out / 'scene.json').write_text(json.dumps(scene, indent=1), encoding='utf-8', newline='\n')
     print(json.dumps(dict(parts=parts, rails=scene['rails'], megabytes=round(scene['bytes'] / 1e6, 1))))
 
