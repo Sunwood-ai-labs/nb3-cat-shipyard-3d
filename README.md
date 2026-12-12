@@ -47,6 +47,8 @@ Paper fragments assemble into a garden of folded grass, stone terraces, and dist
 
 Night blends in two textures painted from the same viewpoint. The original depth and normals are reused, and the shader uses surface normals to shade the paper under moonlight and lantern light. The [origami production notes](prompts/origami/README.md) cover the original maps and crane cutout. The [night texture prompts](prompts/origami/5-night.md) cover the two additional images, which cost about $0.10 in total (estimate).
 
+After dusk, 54 fireflies drift through the garden and blink individually, each at its own pace. A fixed seed and the animation timeline determine their positions and flashes, so revisiting the same point under the same lighting reproduces the same pattern.
+
 #### 🖥️ Desktop
 
 ![Desktop capture of Morning in the Origami Garden](assets/readme/origami/demo-desktop.png)
@@ -57,13 +59,13 @@ Night blends in two textures painted from the same viewpoint. The original depth
   <img src="assets/readme/origami/demo-mobile.png" width="300" alt="Mobile capture of Morning in the Origami Garden">
 </p>
 
-[![Morning, dusk, and night video poster](media/origami-night-v2-poster.jpg)](media/origami-night-v2.mp4)
+[![Morning, dusk, and night video poster](media/origami-night-v4-poster.jpg)](media/origami-night-v4.mp4)
 
-[Watch the morning → dusk → night video (v2)](media/origami-night-v2.mp4)
+[Watch the morning → dusk → night video (v4)](media/origami-night-v4.mp4)
 
-[![Night-only video poster](media/origami-night-only-v1-poster.jpg)](media/origami-night-only-v1.mp4)
+[![Night-only video poster](media/origami-night-only-v3-13s.png)](media/origami-night-only-v3.mp4)
 
-[Watch the night-only video](media/origami-night-only-v1.mp4)
+[Watch the night-only video (v3)](media/origami-night-only-v3.mp4)
 
 ## 🧩 How it is made
 

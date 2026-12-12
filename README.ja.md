@@ -47,6 +47,8 @@
 
 夜は同じ構図で描き替えた2枚の画像を使います。元の深度と法線を流用し、紙の面の向きに合わせてシェーダーで月光と提灯の光を当てます。[折り紙の制作メモ](prompts/origami/README.md)に元の素材と鶴の切り出し方を、[夜素材のプロンプト](prompts/origami/5-night.md)に追加画像の作り方をまとめています。夜素材の生成費は2枚で約 $0.10（概算）です。
 
+夕暮れからは54匹の蛍が庭を漂い、一匹ずつ違う間隔で明滅します。位置と明滅は固定シードとタイムライン上の時刻で決まるので、同じ時間帯の設定で同じ場面に戻ると、同じ動きが再現されます。
+
 #### 🖥️ デスクトップ
 
 ![折り庭の朝のデスクトップ画面](assets/readme/origami/demo-desktop.png)
@@ -57,13 +59,13 @@
   <img src="assets/readme/origami/demo-mobile.png" width="300" alt="折り庭の朝のモバイル画面">
 </p>
 
-[![朝・夕・夜の動画ポスター](media/origami-night-v2-poster.jpg)](media/origami-night-v2.mp4)
+[![朝・夕・夜の動画ポスター](media/origami-night-v4-poster.jpg)](media/origami-night-v4.mp4)
 
-[朝 → 夕 → 夜の動画を見る（v2）](media/origami-night-v2.mp4)
+[朝 → 夕 → 夜の動画を見る（v4）](media/origami-night-v4.mp4)
 
-[![夜だけ版の動画ポスター](media/origami-night-only-v1-poster.jpg)](media/origami-night-only-v1.mp4)
+[![夜だけ版の動画ポスター](media/origami-night-only-v3-13s.png)](media/origami-night-only-v3.mp4)
 
-[夜だけ版の動画を見る](media/origami-night-only-v1.mp4)
+[夜だけ版の動画を見る（v3）](media/origami-night-only-v3.mp4)
 
 ## 🧩 画像から3Dへ
 
