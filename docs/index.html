@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>猫の造船工房 進水式 | Nano Banana 3 の1枚絵を3Dに</title>
-  <meta name="description" content="Nano Banana 3 で描いた1枚の絵と深度から作った、猫の造船工房の進水式。">
+  <meta name="description" content="Nano Banana 3 の絵と深度から作った2つのジオラマ。猫の造船工房と折り庭の朝を切り替えて見られます。">
   <meta property="og:title" content="猫の造船工房 進水式">
   <meta property="og:description" content="Nano Banana 3 の1枚絵と深度から作った3Dの進水式。">
   <meta property="og:image" content="https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/data/color.jpg">
@@ -23,6 +23,11 @@
     <p>進水式</p>
   </header>
 
+  <nav class="scene-picker" aria-label="3Dシーン">
+    <a href="?scene=cat" aria-current="page">猫の造船工房</a>
+    <a href="?scene=origami">折り庭の朝</a>
+  </nav>
+
   <nav class="slipway" aria-label="場面の移動">
     <button id="play" class="play" type="button" aria-label="一時停止"></button>
     <div class="track">
@@ -38,7 +43,8 @@
 
   <div class="loader" role="status">
     <p id="status">木材を運んでいます</p>
-    <progress id="progress" max="1" value="0"></progress>
+    <progress id="progress" max="1" value="0" aria-label="シーンの読み込み進捗"></progress>
+    <p id="loading-note">初回は選んだシーンのデータを取得します。通信が遅い環境では時間がかかります。</p>
   </div>
 
   <script type="module" src="app.js"></script>

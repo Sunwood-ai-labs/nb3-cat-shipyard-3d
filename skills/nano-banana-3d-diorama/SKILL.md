@@ -57,6 +57,22 @@ uv run --with numpy --with pillow python tools/build.py
 
 生成先は `docs/data/`。ビルド後に Three.js のシーンを開いて正面と浅い左右の視点を確かめる。
 
+## シーンを追加する
+
+折り紙の実例は [制作メモとプロンプト](../../prompts/origami/README.md) を参照。出荷済みの5枚から Three.js 用データを作り直す場合は、リポジトリのルートで次を実行する。
+
+```powershell
+uv run --with numpy --with pillow python tools/build.py --scene origami
+uv run --with playwright python tools/record.py --scene origami --shots
+```
+
+出力先は `docs/data/origami/` と `assets/readme/origami/`。画像生成時の API と設定は制作メモに記録されている。配布の画像生成スクリプトで同じ条件を再現する際は、利用可能な設定を `--dry-run` で確認する。
+
+1. シーンの ID を決め、画像5枚と `scene.json` を `assets/<scene>/source/`、使用した Markdown プロンプトを `prompts/<scene>/` に置く。動かす物の画素輪郭と深度上限を題材に合わせる。
+2. `tools/build.py` の `SCENES` に ID と入力先、出力先 `docs/data/<scene>/` を登録する。 `--scene <scene>` で生成し、出力先にマニフェスト、テクスチャ、メッシュが揃うことを確認する。猫の既定パスは `assets/source/` と `docs/data/`。
+3. `docs/app.js` のシーン選択、データの参照先、アニメーションを新しい ID に対応させ、`docs/index.html` のピッカーに `?scene=<scene>` の項目を加える。今の分岐は猫と折り紙の2題材を扱う。別の題材では題名、チャプターと動かす物の演出も実装する。
+4. `tools/record.py` の `--scene` の選択肢に ID を加える。`--scene <scene> --shots` で両画面幅を撮影し、ピッカーで往復して、ロードから再生までを確認する。
+
 ## 実験で分かった制約と調整
 
 - 深度マップから作った1枚のメッシュだけでは、遠景が抜け、手前の物の裏が黒く見える。手前の物を消した背景画像とその深度を作り、背景メッシュを後ろへ敷く。

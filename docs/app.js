@@ -4,10 +4,34 @@ import * as THREE from './vendor/three.module.min.js'
 /* 猫の造船工房 進水式
    docs/data/ のメッシュは tools/build.py が作る。時刻 t(秒)を渡すと、その瞬間の画が決まる。 */
 const DURATION = 15
-const CHAPTERS = [[0, '一枚絵'], [1.6, '組み上げ'], [4.4, '工房'], [6.6, '進水'], [9.4, '夕暮れ'], [12.8, '見送り']]
+const SCENES = {
+  cat: {
+    data: 'data/',
+    chapters: [[0, '一枚絵'], [1.6, '組み上げ'], [4.4, '工房'], [6.6, '進水'], [9.4, '夕暮れ'], [12.8, '見送り']],
+    captions: [[0.2, 1.6, '1枚の絵'], [1.8, 4.2, '深度で立体に'], [6.6, 9.2, '船だけ切り離して進水']],
+  },
+  origami: {
+    data: 'data/origami/',
+    chapters: [[0, '一枚絵'], [1.6, '折り合わせ'], [4.4, '箱庭'], [6.6, '飛び立ち'], [9.4, '夕映え'], [12.8, '見送り']],
+    captions: [[0.2, 1.6, '1枚の絵'], [1.8, 4.2, '紙の断片が庭になる'], [6.6, 9.2, '折り鶴が飛び立つ']],
+  },
+}
 const $ = id => document.getElementById(id)
-const recording = new URLSearchParams(location.search).has('record')
+const query = new URLSearchParams(location.search)
+const origami = query.get('scene') === 'origami'
+const config = origami ? SCENES.origami : SCENES.cat
+const recording = query.has('record')
 if (recording) document.body.classList.add('recording')
+if (origami) {
+  document.body.classList.add('origami')
+  document.title = '折り庭の朝 | Nano Banana 3 の1枚絵を3Dに'
+  document.querySelector('.plate h1').textContent = '折り庭の朝'
+  document.querySelector('.plate p').textContent = '折り紙の箱庭'
+  document.querySelector('.scene-picker [aria-current]').removeAttribute('aria-current')
+  document.querySelector('.scene-picker [href="?scene=origami"]').setAttribute('aria-current', 'page')
+  $('stage').setAttribute('aria-label', '折り庭の朝の3D表示。ドラッグで少し回せます')
+  $('status').textContent = '折り紙の箱庭を読み込んでいます'
+}
 
 // 画面の色をそのまま扱う(色空間の変換をしない)
 THREE.ColorManagement.enabled = false
@@ -21,7 +45,16 @@ const shared = {
 }
 
 // 夕暮れの色とランタンの光。表面の向きは Nano Banana 3 の法線マップを使う
-const lighting = /* glsl */`
+const lighting = origami ? /* glsl */`
+  uniform float uDusk;
+  vec3 relight(vec3 base, vec3 world, vec3 n, float depth) {
+    float sunlight = max(dot(n, normalize(vec3(-0.55, 0.46, 0.58))), 0.0);
+    float sky = smoothstep(-0.04, 0.48, world.y / depth);
+    vec3 shade = base * vec3(0.69, 0.61, 0.76);
+    vec3 amber = base * vec3(0.45, 0.20, 0.065) * sunlight;
+    vec3 sunset = mix(shade + amber, base * vec3(1.06, 0.77, 0.73), sky * 0.85);
+    return mix(base, sunset, uDusk);
+  }` : /* glsl */`
   uniform float uDusk;
   uniform vec3 uLamp[4];
   uniform float uLampOn[4];
@@ -41,44 +74,70 @@ const lighting = /* glsl */`
     return mix(night, far, outside);
   }`
 
-const surfaceMaterial = (map, normalMap) => new THREE.ShaderMaterial({
+const surfaceMaterial = (map, normalMap, isScenery = false) => new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   uniforms: {...shared, uMap: {value: map}, uNormal: {value: normalMap}, uHasNormal: {value: normalMap ? 1 : 0},
-    uOffset: {value: new THREE.Vector3()}},
+    uOffset: {value: new THREE.Vector3()},
+    uScenery: {value: isScenery ? 1 : 0}, uShadow: {value: 0},
+    uWing: {value: 0}, uBank: {value: 0},
+    uPivot: {value: new THREE.Vector3()}},
   vertexShader: /* glsl */`
     uniform vec3 uOffset;
+    ${origami ? 'uniform vec3 uPivot; uniform float uWing; uniform float uBank;' : ''}
     varying vec2 vUv; varying vec3 vWorld; varying vec3 vHome; varying vec3 vNormal2;
     void main() {
       vUv = uv; vHome = position; vWorld = position + uOffset; vNormal2 = normal;
+      ${origami ? `
+      vec3 local = position - uPivot;
+      float wing = smoothstep(0.012, 0.37, abs(local.x));
+      local.y += wing * uWing;
+      float c = cos(uBank), s = sin(uBank);
+      local.xy = mat2(c, s, -s, c) * local.xy;
+      vWorld = local + uPivot + uOffset;` : ''}
       gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     }`,
   fragmentShader: /* glsl */`
     uniform sampler2D uMap; uniform sampler2D uNormal; uniform float uHasNormal; uniform float uBuild;
+    ${origami ? 'uniform float uScenery; uniform float uShadow;' : ''}
     varying vec2 vUv; varying vec3 vWorld; varying vec3 vHome; varying vec3 vNormal2;
     ${lighting}
     void main() {
       // 手前から奥へ順に面が現れる
-      float front = pow(clamp((uBuild - 0.55) / 0.45, 0.0, 1.0), 2.0) * 11.0;
+      float front = pow(clamp((uBuild - 0.55) / 0.45, 0.0, 1.0), ${origami ? '1.45' : '2.0'}) * 11.0;
       float away = min(length(vHome), 10.0);
       if (away > front && uBuild < 1.0) discard;
       vec3 base = texture2D(uMap, vUv).rgb;
       vec3 n = normalize(vNormal2);
       if (uHasNormal > 0.5) {
-        n = texture2D(uNormal, vUv).rgb * 2.0 - 1.0;
-        n.x = -n.x;
-        n = normalize(n);
+        vec3 mapped = texture2D(uNormal, vUv).rgb * 2.0 - 1.0;
+        mapped.x = -mapped.x;
+        ${origami ? `
+        if (uScenery > 0.5) {
+          // The original normal map still contains the crane and the area around its shadow.
+          float untouched = smoothstep(0.19, 0.31, abs(vUv.x - 0.52));
+          n = normalize(mix(vec3(0.0, 0.0, 1.0), normalize(mapped), untouched * 0.8));
+        } else n = normalize(mapped);` : 'n = normalize(mapped);'}
       }
+      ${origami ? `
+      if (uShadow > 0.0) {
+        vec2 d = (vUv - vec2(0.59, 0.22)) / vec2(0.114, 0.092);
+        base *= 1.0 - uShadow * 0.23 * exp(-2.5 * dot(d, d));
+      }` : ''}
       vec3 color = relight(base, vWorld, n, -vHome.z);
-      color += vec3(1.0, 0.72, 0.35) * (1.0 - smoothstep(0.0, 0.18, front - away)) * step(uBuild, 0.999);
+      color += ${origami ? 'vec3(0.30, 0.32, 0.29)' : 'vec3(1.0, 0.72, 0.35)'} *
+        (1.0 - smoothstep(0.0, 0.18, front - away)) * step(uBuild, 0.999);
       gl_FragColor = vec4(color, 1.0);
     }`,
 })
 
 try {
-  const meta = await (await fetch('data/scene.json')).json()
+  const response = await fetch(config.data + 'scene.json')
+  if (!response.ok) throw new Error(`シーンを読み込めません (HTTP ${response.status})`)
+  const meta = await response.json()
+  $('status').textContent += `（約${Math.round(meta.bytes / 1e6)} MB）`
   let loaded = 0
   const download = async name => {
-    const response = await fetch('data/' + name)
+    const response = await fetch(config.data + name)
     if (!response.ok) throw new Error(`${name} を読み込めません (HTTP ${response.status})`)
     const chunks = []
     for (const reader = response.body.getReader(); ;) {
@@ -122,14 +181,20 @@ try {
     return mesh
   }
 
-  add(geometryOf(...fixed), surfaceMaterial(color, normals))
+  if (!origami) add(geometryOf(...fixed), surfaceMaterial(color, normals))
   const boatMaterial = surfaceMaterial(color, normals)
   add(geometryOf(...boat), boatMaterial)
-  add(geometryOf(...fill), boatMaterial)
-  add(geometryOf(...objects), surfaceMaterial(color, normals))
+  if (origami) {
+    const bounds = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(boat[0], 3))
+    bounds.getCenter(boatMaterial.uniforms.uPivot.value)
+  } else {
+    add(geometryOf(...fill), boatMaterial)
+    add(geometryOf(...objects), surfaceMaterial(color, normals))
+  }
   const backGeometry = geometryOf(...back)
   backGeometry.computeVertexNormals()
-  add(backGeometry, surfaceMaterial(background, null))
+  const backMaterial = surfaceMaterial(background, origami ? normals : null, origami)
+  add(backGeometry, backMaterial)
 
   const plate = geometryOf(new Float32Array(meta.backdrop.position.flat()), new Float32Array(meta.backdrop.uv.flat()),
     new Uint32Array(meta.backdrop.index))
@@ -152,7 +217,7 @@ try {
     rail.position.set(x, y - 0.008, z - 3.5)
     rails.add(rail)
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; left && right && i < 16; i++) {
     const tie = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.03, 0.1), railMaterials[1][0])
     tie.position.set((left[0] + right[0]) / 2, left[1] - 0.032, left[2] - i * 0.42)
     rails.add(tie)
@@ -160,7 +225,7 @@ try {
   scene.add(rails)
 
   // 木くず。工房の頂点を行き先にして、渦を巻きながら集まる
-  const count = 160000
+  const count = origami ? 54000 : 160000
   const target = new Float32Array(count * 3)
   const pointUv = new Float32Array(count * 2)
   const seed = new Float32Array(count * 3)
@@ -194,27 +259,34 @@ try {
         vArrive = arrive;
         float spin = seed.y * 6.2832 + uBuild * 9.0 + (1.0 - arrive) * 5.0;
         float radius = 0.25 + seed.z * 1.5;
-        vec3 swirl = vec3(cos(spin) * radius, -0.55 + seed.x * 1.5 + 0.2 * sin(spin * 2.0), -2.6 + sin(spin) * radius);
+        vec3 swirl = ${origami ?
+          'vec3(position.x * 0.3 + (seed.x - 0.5) * 3.6, 1.65 + seed.z * 0.45 + sin(spin) * 0.27, -2.5 - seed.y * 2.8)' :
+          'vec3(cos(spin) * radius, -0.55 + seed.x * 1.5 + 0.2 * sin(spin * 2.0), -2.6 + sin(spin) * radius)'};
         vec3 p = mix(swirl, position, arrive);
         p.y += sin(arrive * 3.1416) * 0.35 * seed.z;
         vAngle = spin * 2.0;
         vec4 view = viewMatrix * vec4(p, 1.0);
-        gl_PointSize = mix(5.0 + 9.0 * seed.z * seed.z, 7.0, arrive) * clamp(2.0 / -view.z, 0.45, 1.8) * uScale;
+        gl_PointSize = ${origami ? 'mix(8.0 + 20.0 * seed.z * seed.z, 8.0, arrive)' : 'mix(5.0 + 9.0 * seed.z * seed.z, 7.0, arrive)'}
+          * clamp(2.0 / -view.z, 0.45, 1.8) * uScale;
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uMap; uniform float uBuild;
       varying vec2 vUv; varying float vArrive; varying float vAway; varying float vSeed; varying float vAngle;
       void main() {
-        float front = pow(clamp((uBuild - 0.55) / 0.45, 0.0, 1.0), 2.0) * 11.0;
+        float front = pow(clamp((uBuild - 0.55) / 0.45, 0.0, 1.0), ${origami ? '1.45' : '2.0'}) * 11.0;
         if (vAway < front || vAway >= 10.0 || uBuild >= 1.0) discard;
         // 飛んでいる間は、くるっと巻いた木くずの形
         vec2 q = gl_PointCoord - 0.5;
         float c = cos(vAngle), s = sin(vAngle);
         q = mat2(c, -s, s, c) * q;
+        ${origami ? `
+        if (abs(q.x) + 1.35 * abs(q.y) > 0.47) discard;
+        vec3 material = mix(vec3(0.56, 0.73, 0.70), vec3(0.99, 0.92, 0.79), vSeed);
+        material *= q.y < 0.0 ? 0.84 : 1.0;` : `
         if (vArrive < 0.9 && abs(q.y - q.x * q.x * 1.6) > 0.2) discard;
-        vec3 wood = mix(vec3(0.62, 0.40, 0.20), vec3(0.98, 0.80, 0.52), vSeed);
-        gl_FragColor = vec4(mix(wood, texture2D(uMap, vUv).rgb, smoothstep(0.35, 0.95, vArrive)), 1.0);
+        vec3 material = mix(vec3(0.62, 0.40, 0.20), vec3(0.98, 0.80, 0.52), vSeed);`}
+        gl_FragColor = vec4(mix(material, texture2D(uMap, vUv).rgb, smoothstep(0.35, 0.95, vArrive)), 1.0);
       }`,
   }))
   points.frustumCulled = false
@@ -235,7 +307,7 @@ try {
   const boatTop = new THREE.Vector3(0.02, 0.17, -1.55)
   const homes = [new THREE.Vector3(-0.8, 0.52, -2.3), new THREE.Vector3(0.85, 0.52, -2.3),
     new THREE.Vector3(-1.35, 0.15, -3.8), boatTop]
-  const sprites = homes.map(home => {
+  const sprites = (origami ? [] : homes).map(home => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTexture, blending: THREE.AdditiveBlending,
       depthWrite: false, transparent: true}))
     sprite.position.copy(home)
@@ -245,9 +317,15 @@ try {
 
   const renderer = new THREE.WebGLRenderer({antialias: true})
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace
-  renderer.setClearColor(0x3d2a1a)
+  renderer.setClearColor(origami ? 0xc3d0c4 : 0x3d2a1a)
   const canvas = renderer.domElement
   $('stage').append(canvas)
+  const flatImage = origami ? color.image : null
+  if (flatImage) {
+    flatImage.className = 'flat-image'
+    flatImage.alt = ''
+    $('stage').append(flatImage)
+  }
   const camera = new THREE.PerspectiveCamera(meta.vertical_fov, 16 / 9, 0.03, 150)
   const half = Math.tan(THREE.MathUtils.degToRad(meta.vertical_fov / 2))
   const resize = () => {
@@ -267,6 +345,32 @@ try {
   let drag = [0, 0]
   let time = 0
   const draw = (t, clock = t) => {
+    if (origami) {
+      flatImage.style.opacity = (1 - ease(0.95, 1.75, t)) * (1 - Math.min(1, 30 * Math.hypot(...drag)))
+      shared.uBuild.value = t < 1.6 ? 1 - 0.73 * ease(0.9, 1.6, t) : 0.27 + 0.73 * ease(1.6, 4.4, t)
+      shared.uDusk.value = ease(9.4, 12.0, t)
+      points.visible = shared.uBuild.value < 1
+
+      const flight = ease(6.6, 14.5, t)
+      const rise = ease(6.6, 9.2, t)
+      const flap = ease(6.25, 7.25, t) * (1 - ease(11.7, 14.5, t))
+      const beat = Math.sin((t - 6.25) * 12.0) * flap
+      boatMaterial.uniforms.uOffset.value.set(0.47 * flight, 0.22 * rise + 0.54 * flight + beat * 0.024, -3.1 * flight)
+      boatMaterial.uniforms.uWing.value = beat * 0.105
+      boatMaterial.uniforms.uBank.value = flight * 0.19 + beat * 0.035
+      backMaterial.uniforms.uShadow.value = 1 - rise
+
+      const approach = ease(3.5, 6.7, t) * (1 - ease(9.8, 13.8, t))
+      const arc = Math.sin(Math.PI * ease(3.2, 11.0, t))
+      const focused = ease(3.0, 5.5, t)
+      camera.position.set(0.04 * arc + Math.sin(drag[0]) * radius * 0.38,
+        0.026 * arc + Math.sin(drag[1]) * radius * 0.38, -0.075 * approach + 0.065 * ease(11.5, 15, t))
+      camera.lookAt(0.024 * focused + 0.05 * flight, 0.12 * rise, -radius - 1.25 * flight)
+      camera.zoom = 1 + 0.11 * ease(0.9, 4.4, t) + 0.065 * approach - 0.02 * rise
+      camera.updateProjectionMatrix()
+      renderer.render(scene, camera)
+      return
+    }
     // 最初は1枚絵のまま見せ、一度木くずにほどけてから組み上がる
     shared.uBuild.value = t < 1.6 ? 1 - 0.8 * ease(0.8, 1.6, t) : Math.min(1, 0.2 + 0.8 * (t - 1.6) / 2.6)
     shared.uDusk.value = ease(9.2, 11.6, t)
@@ -314,7 +418,7 @@ try {
   // 進行バー(進水レール)と場面の見出し
   const track = document.querySelector('.track')
   const play = $('play')
-  const buttons = CHAPTERS.map(([at, label]) => {
+  const buttons = config.chapters.map(([at, label]) => {
     const item = document.createElement('li')
     item.style.left = `${at / DURATION * 100}%`
     const button = document.createElement('button')
@@ -332,9 +436,11 @@ try {
   }
   const showProgress = () => {
     track.style.setProperty('--at', time / DURATION)
-    const current = CHAPTERS.findLastIndex(([at]) => time >= at)
-    buttons.forEach((button, i) => button.toggleAttribute('aria-current', false))
-    buttons[current].setAttribute('aria-current', 'step')
+    const current = config.chapters.findLastIndex(([at]) => time >= at)
+    if (!buttons[current].hasAttribute('aria-current')) {
+      buttons.forEach(button => button.removeAttribute('aria-current'))
+      buttons[current].setAttribute('aria-current', 'step')
+    }
     const state = time >= DURATION ? 'ended' : playing ? 'playing' : 'paused'
     if (play.dataset.state !== state) {
       play.dataset.state = state
@@ -359,6 +465,7 @@ try {
     if (!manual) {
       if (playing) time = Math.min(DURATION, time + Math.min(0.1, (now - (last ?? now)) / 1000))
       draw(time, now / 1000)
+      if (origami) setCaption(time)
       showProgress()
     }
     last = now
@@ -366,12 +473,12 @@ try {
   }
   // 録画と確認用: 時刻を指定して1コマを描く
   // 動画用の字幕。?record のときだけ出す
-  const CAPTIONS = [[0.2, 1.6, '1枚の絵'], [1.8, 4.2, '深度で立体に'], [6.6, 9.2, '船だけ切り離して進水']]
   const caption = recording ? document.body.appendChild(Object.assign(document.createElement('p'), {className: 'caption'})) : null
   const setCaption = t => {
     if (!caption) return
-    const hit = CAPTIONS.find(([a, b]) => t >= a && t < b)
-    caption.textContent = hit ? hit[2] : ''
+    const hit = config.captions.find(([a, b]) => t >= a && t < b)
+    const label = hit ? hit[2] : ''
+    if (caption.textContent !== label) caption.textContent = label
     caption.classList.toggle('on', !!hit)
   }
   window.show = {duration: DURATION, seek: t => { manual = true; time = t; draw(t); setCaption(t); showProgress() }}

@@ -1,6 +1,7 @@
 """assets/source/ の画像と scene.json から、デモが読むメッシュ(docs/data/)を作る。
 
     uv run --with numpy --with pillow python tools/build.py
+    uv run --with numpy --with pillow python tools/build.py --scene origami
 
 入力(assets/source/):
   color.jpg             色の画像
@@ -12,6 +13,7 @@
 
 深度の虹色を復号する方法は xikhar/playbanana3 (MIT) と同じです。
 """
+import argparse
 import json
 import shutil
 from pathlib import Path
@@ -20,8 +22,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'assets' / 'source'
-OUT = ROOT / 'docs' / 'data'
+SCENES = {
+    'cat': ('assets/source', 'docs/data'),
+    'origami': ('assets/origami/source', 'docs/data/origami'),
+}
 RGB_PATH = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
                      [0, 1, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1]], np.float32)
 
@@ -55,11 +59,13 @@ class Camera:
         return np.stack([(xx - self.width / 2) * z / self.focal,
                          (self.height / 2 - yy) * z / self.focal, -z], axis=-1)
 
-    def grid(self, depth, stride, push=1.0):
+    def grid(self, depth, stride, push=1.0, origin=(0, 0)):
         """stride 画素おきの格子にする。push は原点からの距離の倍率(正面の見え方は変わらない)。"""
         z = depth[::stride, ::stride] * push
         rows, cols = z.shape
         yy, xx = np.mgrid[:rows, :cols].astype(np.float32) * stride + .5
+        xx += origin[0]
+        yy += origin[1]
         ids = np.arange(rows * cols, dtype=np.uint32).reshape(rows, cols)
         tl, tr, bl, br = ids[:-1, :-1], ids[:-1, 1:], ids[1:, :-1], ids[1:, 1:]
         return dict(positions=self.back_project(xx, yy, z).reshape(-1, 3),
@@ -76,30 +82,63 @@ def smooth_enough(grid, ratio):
     return np.isfinite(d).all(axis=1) & (d.max(axis=1) <= ratio * d.min(axis=1))
 
 
-def save(name, grid, keep):
+def save(out, name, grid, keep):
     vertices, index = np.unique(grid['triangles'][keep], return_inverse=True)
     if len(vertices) == 0:
         raise SystemExit(f'STOP: {name} のメッシュが空です')
-    grid['positions'][vertices].astype('<f4').tofile(OUT / f'{name}-position.bin')
-    grid['uv'][vertices].astype('<f4').tofile(OUT / f'{name}-uv.bin')
-    index.astype('<u4').tofile(OUT / f'{name}-index.bin')
+    grid['positions'][vertices].astype('<f4').tofile(out / f'{name}-position.bin')
+    grid['uv'][vertices].astype('<f4').tofile(out / f'{name}-uv.bin')
+    index.astype('<u4').tofile(out / f'{name}-index.bin')
     return dict(vertices=len(vertices), triangles=int(keep.sum()))
 
 
+def save_crane(out, camera, depth, color, polygon, near_limit):
+    # The hand-traced outline limits the search; the red paper supplies the finer edge.
+    left, top, right, bottom = polygon.getbbox()
+    box = (max(0, left - 8), max(0, top - 8),
+           min(camera.width, right + 8), min(camera.height, bottom + 8))
+    left, top, right, bottom = box
+    red, green, blue = np.moveaxis(np.asarray(color.crop(box), dtype=np.int16), -1, 0)
+    vicinity = np.asarray(polygon.crop(box).filter(ImageFilter.MaxFilter(15))) > 0
+    paper = vicinity & (red - green > 44) & (red - blue > 40)
+    silhouette = Image.fromarray(paper.astype(np.uint8) * 255)
+    paper = np.asarray(silhouette.filter(ImageFilter.MedianFilter(3))) > 0
+
+    # Smooth depth inside the paper so depth jumps at folds do not tear the mesh.
+    relief = depth[top:bottom, left:right]
+    valid = paper & np.isfinite(relief) & (relief < near_limit)
+    if not valid.any():
+        raise SystemExit('STOP: 折り鶴の深度が読めません')
+    center = np.median(relief[valid])
+    encoded = np.where(valid, relief * 255 / near_limit, 0).astype(np.uint8)
+    blur = ImageFilter.GaussianBlur(6)
+    weights = np.asarray(Image.fromarray(valid.astype(np.uint8) * 255).filter(blur), dtype=np.float32)
+    weighted_depth = np.asarray(Image.fromarray(encoded).filter(blur), dtype=np.float32) * near_limit
+    smoothed = np.divide(weighted_depth, weights, out=np.full_like(weights, center), where=weights > 8)
+    relief = center + 0.48 * (smoothed - center)
+    grid = camera.grid(relief, 1, origin=(left, top))
+    return save(out, 'boat', grid, paper.ravel()[grid['triangles']].all(axis=1))
+
+
 def main():
-    config = json.loads((SOURCE / 'scene.json').read_text(encoding='utf-8'))
-    OUT.mkdir(parents=True, exist_ok=True)
-    color_image = Image.open(SOURCE / 'color.jpg').convert('RGB')
-    background_image = Image.open(SOURCE / 'background.jpg').convert('RGB')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--scene', choices=SCENES, default='cat')
+    scene_id = parser.parse_args().scene
+    source_path, out_path = SCENES[scene_id]
+    source, out = ROOT / source_path, ROOT / out_path
+    config = json.loads((source / 'scene.json').read_text(encoding='utf-8'))
+    out.mkdir(parents=True, exist_ok=True)
+    color_image = Image.open(source / 'color.jpg').convert('RGB')
+    background_image = Image.open(source / 'background.jpg').convert('RGB')
     size = color_image.size
     for name in ('depth.png', 'normals.jpg', 'background.jpg', 'background-depth.png'):
-        if Image.open(SOURCE / name).size != size:
+        if Image.open(source / name).size != size:
             raise SystemExit(f'STOP: {name} の画素数が color.jpg と違います')
     camera = Camera(*size, config['vertical_fov'])
     far = config['far_m']
     near_limit = config['moving_object_max_depth_m']
-    depth = decode_depth(SOURCE / 'depth.png', far)
-    background_depth = decode_depth(SOURCE / 'background-depth.png', far)
+    depth = decode_depth(source / 'depth.png', far)
+    background_depth = decode_depth(source / 'background-depth.png', far)
 
     polygon = Image.new('L', size, 0)
     ImageDraw.Draw(polygon).polygon([tuple(p) for p in config['moving_object_outline_px']], fill=255)
@@ -115,23 +154,31 @@ def main():
     close = fine['depth'] < near_limit
     in_moving = moving[fine['pixel']] & close
     in_object = objects[fine['pixel']] & close & ~in_moving
-    parts['boat'] = save('boat', fine, smooth_enough(fine, 1.22) & in_moving[fine['triangles']].all(axis=1))
-    parts['objects'] = save('objects', fine, smooth_enough(fine, 1.07) & in_object[fine['triangles']].all(axis=1))
+    if scene_id == 'origami':
+        parts['boat'] = save_crane(out, camera, depth, color_image, polygon, near_limit)
+    else:
+        parts['boat'] = save(out, 'boat', fine, smooth_enough(fine, 1.22) & in_moving[fine['triangles']].all(axis=1))
+    parts['objects'] = save(out, 'objects', fine, smooth_enough(fine, 1.07) & in_object[fine['triangles']].all(axis=1))
     # 手すりの陰で写っていない面は、少し奥に敷いた2枚目でふさぐ
     behind = camera.grid(depth, 2, push=1.035)
-    parts['fill'] = save('fill', behind, smooth_enough(behind, 3.0) & in_moving[behind['triangles']].all(axis=1))
+    parts['fill'] = save(out, 'fill', behind, smooth_enough(behind, 3.0) & in_moving[behind['triangles']].all(axis=1))
 
     coarse = camera.grid(depth, 4)
     close = coarse['depth'] < near_limit
     drop = ((moving[coarse['pixel']] & close)[coarse['triangles']].any(axis=1)
             | (objects[coarse['pixel']] & close)[coarse['triangles']].all(axis=1))
-    parts['static'] = save('static', coarse, smooth_enough(coarse, 1.05) & ~drop)
+    parts['static'] = save(out, 'static', coarse, smooth_enough(coarse, 1.05) & ~drop)
     back = camera.grid(background_depth, 4, push=1.02)
-    parts['background'] = save('background', back, smooth_enough(back, 1.6))
+    if scene_id == 'origami':
+        # Keep the paper scenery connected across depth seams when the viewpoint moves.
+        back_keep = np.isfinite(back['depth'][back['triangles']]).all(axis=1)
+    else:
+        back_keep = smooth_enough(back, 1.6)
+    parts['background'] = save(out, 'background', back, back_keep)
 
     # 扉の向こうが足りなくなる分は、切り抜きを左右に折り返した板で補う
     left, top, right, bottom = config['doorway_crop_px']
-    background_image.crop((left, top, right, bottom)).save(OUT / 'doorway.jpg', quality=94)
+    background_image.crop((left, top, right, bottom)).save(out / 'doorway.jpg', quality=94)
     corners, uvs = [], []
     for u, v in [(-1, 1.03), (2, 1.03), (-1, -.2), (2, -.2)]:
         px, py = left + u * (right - left), bottom - v * (bottom - top)
@@ -143,13 +190,13 @@ def main():
         return camera.back_project(np.float32(x), np.float32(y), depth[int(y), int(x)]).tolist()
 
     for name in ('color.jpg', 'normals.jpg', 'background.jpg'):
-        shutil.copyfile(SOURCE / name, OUT / name)
+        shutil.copyfile(source / name, out / name)
     scene = dict(vertical_fov=config['vertical_fov'], aspect=size[0] / size[1],
                  focus_m=float(np.nanmedian(depth)) * .75, parts=parts,
                  backdrop=dict(position=corners, uv=uvs, index=[0, 2, 1, 1, 2, 3]),
                  rails=[nearest(*p) for p in config['rail_points_px']],
-                 bytes=sum(f.stat().st_size for f in OUT.iterdir() if f.name != 'scene.json'))
-    (OUT / 'scene.json').write_text(json.dumps(scene, indent=1), encoding='utf-8', newline='\n')
+                 bytes=sum(f.stat().st_size for f in out.iterdir() if f.is_file() and f.name != 'scene.json'))
+    (out / 'scene.json').write_text(json.dumps(scene, indent=1), encoding='utf-8', newline='\n')
     print(json.dumps(dict(parts=parts, rails=scene['rails'], megabytes=round(scene['bytes'] / 1e6, 1))))
 
 

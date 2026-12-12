@@ -4,7 +4,7 @@
 
 <h1 align="center">🐈 Cat Shipyard in 3D</h1>
 
-<p align="center">One Nano Banana 3 illustration becomes a small, turnable Three.js shipyard and a 15-second launch.</p>
+<p align="center">Two Nano Banana 3 illustrations become small, turnable Three.js dioramas: a cat shipyard and an origami garden.</p>
 
 <p align="center">
   <a href="https://github.com/Sunwood-ai-labs/nb3-cat-shipyard-3d/actions/workflows/ci.yml"><img src="https://github.com/Sunwood-ai-labs/nb3-cat-shipyard-3d/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -19,25 +19,47 @@
 
 ## 🎬 Demo
 
-The demo loads about 40 MB. It turns a single generated workshop illustration into a shallow 3D scene. Drag to rotate it a little; the launch animation plays through on its own.
+Open the [demo](https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/) and use the scene picker at the top to switch between 猫の造船工房 (Cat Shipyard) and 折り庭の朝 (Morning in the Origami Garden). Each scene plays a 15-second animation automatically. Drag for a small change in viewpoint, or use the timeline to revisit a moment.
+
+On the first visit to each scene, the demo downloads about **40 MB** for the shipyard or **39 MB** for the origami garden. It loads the selected scene only. On a slow or metered connection, use Wi-Fi and allow time for the progress bar to finish.
+
+### 🐈 Cat Shipyard
+
+A single workshop illustration becomes a shallow 3D scene.
 
 **The 15-second sequence:** curled wood shavings gather into the workshop, the camera moves closer, the red boat slides down its rails through the doors toward the harbor, dusk falls and lanterns light, then the cats see the boat off.
 
-### 🖥️ Desktop
+#### 🖥️ Desktop
 
 ![Desktop capture of the cat shipyard demo](assets/readme/demo-desktop.png)
 
-### 📱 Mobile
+#### 📱 Mobile
 
 <p align="center">
   <img src="assets/readme/demo-mobile.png" width="300" alt="Mobile capture of the cat shipyard demo">
 </p>
 
-[Watch the 15-second video](media/launch.mp4)
+[Watch the 15-second shipyard video](media/launch.mp4)
+
+### 🕊️ Morning in the Origami Garden
+
+Paper fragments assemble into a garden of folded grass, stone terraces, and distant mountains. A red paper crane lifts off and the garden turns amber at dusk. The [origami prompts and production notes](prompts/origami/README.md) explain how the five source maps were made and how the crane was separated.
+
+#### 🖥️ Desktop
+
+![Desktop capture of Morning in the Origami Garden](assets/readme/origami/demo-desktop.png)
+
+#### 📱 Mobile
+
+<p align="center">
+  <img src="assets/readme/origami/demo-mobile.png" width="300" alt="Mobile capture of Morning in the Origami Garden">
+</p>
+
+[Watch the 15-second origami video](media/origami.mp4)
 
 ## 🧩 How it is made
 
-Four prompts in [prompts/](prompts/) produce the color image, its depth map, a normal map, and an inpainted workshop background. The same depth prompt is also used for that background. The build decodes the rainbow depth into geometry and combines the color image and background in Three.js.
+For the shipyard, four prompts in [prompts/](prompts/) produce the color image, its depth map, a normal map, and an inpainted workshop background. The same depth prompt is also used for that background. The build decodes the rainbow depth into geometry and combines the color image and background in Three.js.
 
 ```text
 Nano Banana 3: color image + depth + normals + clean background
@@ -54,26 +76,30 @@ The normal map is generated for the lantern lighting pass. The project started f
 From the repository root, build the scene data with Python 3.10 or newer and [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv run --with numpy --with pillow python tools/build.py
+uv run --with numpy --with pillow python tools/build.py --scene cat
+uv run --with numpy --with pillow python tools/build.py --scene origami
 ```
 
-This reads the source maps in `assets/source/` and writes the generated scene data to `docs/data/`. Open `docs/index.html` through a local web server or GitHub Pages to view the demo. The deployed demo is at <https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/>.
+The cat build reads `assets/source/` and writes to `docs/data/`. The origami build reads `assets/origami/source/` and writes to `docs/data/origami/`. Open `docs/index.html` through a local web server or GitHub Pages to view the demo. The deployed demo is at <https://sunwood-ai-labs.github.io/nb3-cat-shipyard-3d/>.
 
 To record the 15-second launch video, install Playwright and make Chrome and FFmpeg available on `PATH`, then run:
 
 ```bash
-uv run --with playwright python tools/record.py
+uv run --with playwright python tools/record.py --scene cat
+uv run --with playwright python tools/record.py --scene origami --shots
 ```
 
-The recording is written to `media/launch.mp4`. The CI workflow checks README structure and Python syntax; it does not generate meshes or launch a browser.
+The cat recording is written to `media/launch.mp4`. The origami screenshot command writes the desktop and mobile captures to `assets/readme/origami/`. The CI workflow checks README structure, Python syntax, and the presence of origami inputs and prompts. It verifies the committed origami mesh sizes against the scene manifest. Mesh generation and browser playback are manual checks.
 
 Run the same lightweight README and Python checks locally with `python scripts/check.py`.
 
 ## 🧭 Repository map
 
 ```text
-assets/source/   Generated color, depth, normal, and background images
-prompts/         The four generation prompts and their notes
+assets/source/          Cat shipyard source maps
+assets/origami/source/  Origami garden source maps
+prompts/                Shipyard prompts
+prompts/origami/        Origami prompts and production notes
 tools/           Scene-data builder and browser recorder
 docs/            Three.js demo and generated scene data
 media/           Launch video and poster
@@ -84,7 +110,7 @@ The [reproduction skill](skills/nano-banana-3d-diorama/SKILL.md) documents the w
 
 ## ⚠️ Limits
 
-This is a 2.5D reconstruction from one camera view, not a complete 3D model. Hidden sides are not inferred, and large rotations make the scene break apart. Close views still show jagged edges, and parts of the deck can appear to flow because the source image is being projected onto shallow geometry.
+Each diorama reconstructs shallow 2.5D geometry from a single camera view. Hidden surfaces are missing, close views expose jagged edges, and moving the camera too far or moving a cut-out too far from its original position reveals gaps and warped shapes. In the shipyard, parts of the deck can appear to flow. In the origami garden, the paper edges and the crane silhouette show these limits.
 
 ## 📜 Credits and license
 

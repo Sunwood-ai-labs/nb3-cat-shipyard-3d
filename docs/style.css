@@ -67,10 +67,53 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--lamp); outline-
 .recording .caption { display: block; position: fixed; left: 6vw; bottom: 9vh; margin: 0; padding: .55em 1.1em; font: 700 clamp(1.4rem, 3.4vw, 3.4rem)/1.2 'Shippori Mincho', serif; letter-spacing: .12em; color: var(--paper); background: var(--hull); border: 2px solid var(--paper); box-shadow: 0 .4rem 1.4rem #0008; opacity: 0; z-index: 3; }
 .recording .caption.on { opacity: 1; }
 
+.scene-picker { position: fixed; top: max(1rem, env(safe-area-inset-top)); right: 1.25rem; display: flex;
+  border: 1px solid #f3e9d86b; background: #17100be8; border-radius: 3px; }
+.scene-picker a { color: inherit; display: grid; place-items: center; min-height: 44px; padding: .45rem .75rem;
+  font-size: .82rem; text-decoration: none; white-space: nowrap; }
+.scene-picker a[aria-current] { background: var(--paper); color: var(--ink); }
+.recording .scene-picker { display: none; }
+
+.origami {
+  --ink: #f6f3eb;
+  --paper: #293b39;
+  --hull: #a04453;
+  --lamp: #397572;
+  --fold: #a3bcb5;
+  --dock: 88px;
+  --mast: 98px;
+  font-family: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+  background: repeating-linear-gradient(132deg, #fff5 0 1px, transparent 1px 6px), var(--ink);
+}
+.origami .plate { top: 16px; left: 2rem; flex-direction: column-reverse; gap: .24rem; text-shadow: none; }
+.origami .plate::before { display: none; }
+.origami .plate h1, .origami .plate p { writing-mode: horizontal-tb; }
+.origami .plate h1 { font-size: clamp(1.8rem, 4.3vw, 2.85rem); line-height: 1.1; letter-spacing: .14em; }
+.origami .plate p { background: none; padding: 0; color: var(--lamp); font-size: .76rem; letter-spacing: .18em; }
+.origami .scene-picker { top: 26px; right: 2rem; border-color: var(--fold); background: #fffcf6; border-radius: 0; }
+.origami .scene-picker a[aria-current] { color: #244b4a; background: #deebe5; box-shadow: inset 0 -2px var(--lamp); }
+.origami #stage { inset: var(--mast) 2rem var(--dock); background: #d8e2db; border: 1px solid #838c79; }
+.origami .flat-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.origami .slipway { background: none; padding-inline: 2rem; }
+.origami .play { border-color: #867b70; border-radius: 3px; background: #fffcf6; }
+.origami .rail { top: 26px; height: 1px; border: 0; background: repeating-linear-gradient(90deg, #658d83 0 6px, transparent 6px 11px); }
+.origami .rail::after { top: 0; box-shadow: none; }
+.origami .boat { width: 23px; height: 18px; top: 4px; background: var(--hull);
+  clip-path: polygon(0 7%, 48% 45%, 86% 2%, 78% 43%, 100% 48%, 65% 70%, 37% 100%, 43% 69%); }
+.origami .boat path { display: none; }
+.origami #chapters button { color: #536460; }
+.origami #chapters button[aria-current] { color: var(--paper); }
+.origami #chapters button::before { height: 9px; background: #789288; }
+.origami .loader progress, .origami .loader progress::-webkit-progress-bar { background: #e4dbcc; }
+.origami.recording #stage { inset: 0; border: 0; }
+.origami.recording .caption { color: #2c403b; background: #f6f3eb; border: 0; border-inline-start: .22em solid var(--hull);
+  font-family: inherit; box-shadow: 0 .3rem .9rem #293b3933; }
+
 /* 縦長の画面: 題字 → 工房 → レール の順に積む */
 @media (max-aspect-ratio: 1/1) {
   #stage { inset: auto 0; top: calc(50% - min(50vw, 33dvh)); height: min(100vw, 66dvh); }
   .plate { top: max(1.2rem, env(safe-area-inset-top)); left: 0; right: 0; flex-direction: column; align-items: center; gap: .4rem; }
+  .scene-picker { top: max(7rem, env(safe-area-inset-top)); right: 50%; transform: translateX(50%); }
   .plate::before { display: none; }
   .plate h1, .plate p { writing-mode: horizontal-tb; }
   .plate h1 { font-size: clamp(1.5rem, 7.5vw, 2.4rem); }
@@ -82,4 +125,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--lamp); outline-
   #chapters li:last-child { transform: translateX(-100%); }
   #chapters li:last-child button::before { left: auto; right: 0; }
   #chapters li:last-child button { text-align: right; padding-right: 0; }
+  .origami .plate { top: max(1.4rem, env(safe-area-inset-top)); left: 0; right: 0; }
+  .origami .scene-picker { top: max(7rem, env(safe-area-inset-top)); right: 50%; }
+  .origami #stage { inset: auto 0; top: calc(50% - min(50vw, 33dvh)); border-inline: 0; }
+  .origami .slipway { padding-inline: 1.4rem; }
+  .origami #chapters button { color: transparent; }
+  .origami.recording #stage { height: 100%; }
 }
